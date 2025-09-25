@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: library-db
+    restart: always
+    environment:
+      MYSQL_DATABASE: library
+      MYSQL_ROOT_PASSWORD: Sreepooja@2005
+    ports:
+      - "3307:3306"  # host 3307 maps to container 3306
+    volumes:
+      - library_db_data:/var/lib/mysql
+    networks:
+      - library-net
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p'Sreepooja@2005' --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: library-backend
+    restart: always
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/library
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: Sreepooja@2005
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    networks:
+      - library-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile   # your dev Dockerfile
+    container_name: library-frontend
+    restart: always
+    ports:
+      - "5173:5173"  # Vite dev server port
+    depends_on:
+      backend:
+        condition: service_started
+    networks:
+      - library-net
+    volumes:
+      - ./frontend/LibraryManagement:/app
+      - /app/node_modules   # prevent overwriting node_modules
+
+volumes:
+  library_db_data:
+
+networks:
+  library-net:
+    driver: bridge
